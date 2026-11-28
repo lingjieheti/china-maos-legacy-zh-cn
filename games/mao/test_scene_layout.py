@@ -23,6 +23,22 @@ def run_formatter_test(harness):
 
 
 class SceneLayout(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
+    def test_both_playlists_accept_the_song_titles(self):
+        import UnityPy
+        scene = UnityPy.load((Path(os.environ["MAO_LAYOUT_STAGE"]) / "level5").read_bytes()).file.objects
+        tracks = [obj.read() for obj in scene.values() if obj.type.name == "CircleCollider2D"]
+        self.assertEqual(len(tracks), 40)
+        for circle in tracks:
+            song = scene[circle.m_GameObject.m_PathID].read()
+            components = [scene[pair.component.m_PathID] for pair in song.m_Component]
+            box, = [c.read() for c in components if c.type.name == "BoxCollider2D"]
+            self.assertEqual(box.m_GameObject.m_PathID, circle.m_GameObject.m_PathID)
+            self.assertAlmostEqual(circle.m_Radius, .215)
+            self.assertLessEqual(box.m_Offset.x - box.m_Size.x/2, .43)
+            self.assertGreaterEqual(box.m_Offset.x + box.m_Size.x/2, 3.29)
+            self.assertLess(box.m_Size.y, .49)
+
     def test_personnel_actions_fit_on_one_line(self):
         rows = json.loads((HERE / 'scenes.zh-CN.json').read_text('utf8'))['level14']
         actions = {offset: value for obj, offset, value in rows if obj == 2245}

@@ -429,6 +429,35 @@ def load_details_typography(src):
     transform.m_LocalPosition.y = .89
     transform.save()
 
+def music_track_hitboxes(src):
+    # Each playlist row has a separate circular play button. Give its title a
+    # second collider on that same object, so both use the original song action.
+    # Coordinates are in the play button's local space in the settings scene.
+    circles = [obj for obj in src.objects.values() if obj.type.name == "CircleCollider2D"]
+    template = src.objects[361]
+    if template.type.name != "BoxCollider2D" or len(circles) != 40:
+        raise ValueError("音乐设置的原始按钮布局与预期不符")
+    next_id = max(src.objects) + 1
+    for circle in sorted(circles, key=lambda obj: obj.path_id):
+        icon = circle.read()
+        track = src.objects[icon.m_GameObject.m_PathID].read()
+        if not re.fullmatch(r"Aud \(\d+\)", track.m_Name) or abs(icon.m_Radius - 0.215) > 0.0001:
+            raise ValueError("歌曲按钮与预期不符")
+        box = copy.copy(template)
+        box.path_id = next_id
+        rectangle = box.read()
+        rectangle.m_GameObject = icon.m_GameObject
+        rectangle.m_Offset.x, rectangle.m_Offset.y = 1.80, 0.005
+        rectangle.m_Size.x, rectangle.m_Size.y = 3.20, 0.46
+        rectangle.save()
+        reference = copy.copy(track.m_Component[-1])
+        reference.component = copy.copy(reference.component)
+        reference.component.m_PathID = next_id
+        track.m_Component.append(reference)
+        track.save()
+        src.objects[next_id] = box
+        next_id += 1
+
 def build_assets(data, stage, cache, fontdir):
     import UnityPy
     patch = cache/"1.8.5_output"
@@ -482,6 +511,7 @@ def build_assets(data, stage, cache, fontdir):
                         value=read_unity_string(community.objects[pid].get_raw_data(),at)[0].strip(" ")
                     raw=raw[:at]+unity_string(value)+raw[at+width:]
                 obj.set_raw_data(raw)
+        if rel=="level5":music_track_hitboxes(src)
         if rel=="level9":economy_typography(src)
         if rel=="level11":event_title_typography(src)
         if rel=="level13":load_details_typography(src)
