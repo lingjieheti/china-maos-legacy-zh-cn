@@ -18,6 +18,19 @@ class EventLabels(unittest.TestCase):
         self.assertIn("或", data["other_text_en"]["70"])
         self.assertIn("再加上苏联的影响力", data["new_texts_en"]["331"])
 
+    def test_1976_event_options_and_outcomes(self):
+        data = json.loads(Path(__file__).with_name("resources.zh-CN.json").read_bytes())
+        self.assertEqual(data["new_texts_en"]["340"], "不干预")
+        plan = json.loads(Path(__file__).with_name("assembly-plan.json").read_bytes())
+        labels = {token: text for token, text, _ in plan["records"]}
+        self.assertIn("经毛泽东同意，江青及其支持者", labels[1531632])
+        self.assertIn("保留党籍", labels[502291])
+        self.assertIn("游击战", labels[1525277])
+        self.assertIn("泰共", labels[1414084])
+        self.assertIn("周荣鑫", labels[1533151])
+        for token, result in ((507290, "波及北京"), (508197, "规模有限"), (508962, "转发到上海以外")):
+            self.assertIn(result, labels[token])
+
     def test_save_status_contrast_on_the_game_panel(self):
         plan = json.loads(Path(__file__).with_name("assembly-plan.json").read_bytes())
         labels = {token: label for token, label, _ in plan["records"]}

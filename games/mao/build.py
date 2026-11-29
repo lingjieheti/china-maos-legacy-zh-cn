@@ -439,7 +439,20 @@ def event_choice_hitboxes(src):
         box.m_Size.y = 1.22
         box.save()
 
-def load_details_typography(src):
+def save_details_typography(src, loading):
+    # A successful save adds a sixth line beneath the metadata.
+    mesh_id, owner = (51, 15) if loading else (48, 5)
+    mesh = src.objects[mesh_id].read()
+    if (mesh.m_GameObject.m_PathID != owner or mesh.m_FontSize != 45 or
+        mesh.m_Anchor != 1 or abs(mesh.m_CharacterSize - .06) > .00001 or
+        abs(mesh.m_LineSpacing - 1.0) > .00001):
+        raise ValueError("存读档详情的原始排版与预期不符")
+    mesh.m_CharacterSize = .051
+    mesh.m_LineSpacing = .91
+    mesh.save()
+    if not loading:
+        return
+
     # Save and load use the same background art. In the load scene only, the
     # details start 0.09 units higher and intersect the panel's top border.
     transform = src.objects[31].read()
@@ -535,7 +548,7 @@ def build_assets(data, stage, cache, fontdir):
         if rel=="level11":
             event_title_typography(src)
             event_choice_hitboxes(src)
-        if rel=="level13":load_details_typography(src)
+        if rel in ("level12", "level13"):save_details_typography(src, rel=="level13")
         dst=stage/rel
         dst.write_bytes(src.save())
         reread=UnityPy.load(dst.read_bytes()).file

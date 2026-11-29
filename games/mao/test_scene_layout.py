@@ -143,6 +143,11 @@ class Check {
         save = UnityPy.load((stage / 'level12').read_bytes()).file.objects
         load = UnityPy.load((stage / 'level13').read_bytes()).file.objects
         self.assertAlmostEqual(save[21].read().m_LocalPosition.y, load[31].read().m_LocalPosition.y, places=5)
+        for objects, mesh_id, owner in ((save, 48, 5), (load, 51, 15)):
+            mesh = objects[mesh_id].read()
+            self.assertEqual(mesh.m_GameObject.m_PathID, owner)
+            self.assertAlmostEqual(mesh.m_CharacterSize, .051, places=5)
+            self.assertAlmostEqual(mesh.m_LineSpacing, .91, places=5)
         raw = UnityPy.load((stage / 'level14').read_bytes()).file.objects[2245].get_raw_data()
         pos = 36
         labels = []
