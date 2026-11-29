@@ -200,6 +200,67 @@ internal class PatchAssembly
         }
     }
 
+    static void LoadFeedback(MethodDefinition method, ModuleDefinition helper)
+    {
+        if (method.DeclaringType.Name != "LoadListController" ||
+            (method.Name != "OnGUI" && method.Name != "ShowDetails")) return;
+        var code = method.Body.Instructions;
+        var il = method.Body.GetILProcessor();
+        var module = method.Module;
+        var formatter = helper.GetType("Nostalgames.ZhCN.ChineseLayout").Methods;
+        var details = code.Single(i => i.OpCode == OpCodes.Call &&
+            ((MethodReference)i.Operand).FullName == "System.String LoadInScript::BuildOpisText(System.Int32,SaveMetadata)");
+        var slotId = (FieldReference)details.Previous.Previous.Operand;
+        if (slotId.FullName != "System.Int32 SaveMetadata::id")
+            throw new InvalidDataException("Unexpected load row identity");
+
+        // Keep the failure explanation on its own row when the list repaints.
+        var setter = code.Single(i => i.OpCode == OpCodes.Callvirt &&
+            ((MethodReference)i.Operand).FullName == "System.Void UnityEngine.TextMesh::set_text(System.String)");
+        il.InsertBefore(setter, il.Create(OpCodes.Ldarg_0));
+        var row = details.Previous.Operand as VariableDefinition;
+        if (method.Name == "OnGUI") {
+            if (row == null || row.VariableType.FullName != "SaveMetadata")
+                throw new InvalidDataException("Unexpected load row metadata");
+            il.InsertBefore(setter, il.Create(OpCodes.Ldloc_S, row));
+        } else {
+            il.InsertBefore(setter, il.Create(OpCodes.Ldarg_1));
+        }
+        il.InsertBefore(setter, il.Create(OpCodes.Ldfld, slotId));
+        il.InsertBefore(setter, il.Create(OpCodes.Call, module.ImportReference(formatter.Single(m => m.Name == "LoadRowDetails"))));
+        if (method.Name != "OnGUI") return;
+
+        var load = code.Single(i => i.OpCode == OpCodes.Call &&
+            ((MethodReference)i.Operand).FullName == "System.Void LoadInScript::LoadSlot(System.Int32,System.Boolean,UnityEngine.TextMesh)");
+        var start = load.Previous.Previous.Previous.Previous.Previous;
+        if (start.Operand != row || start.Previous.OpCode != OpCodes.Brfalse_S || start.Previous.Operand != load.Next ||
+            method.Body.Variables[0].VariableType.FullName != "System.Boolean")
+            throw new InvalidDataException("Unexpected load button");
+        var original = module.GetType("LoadInScript").Methods.Single(m => m.Name == "LoadSlot");
+        var hasKey = (MethodReference)original.Body.Instructions.Single(i => i.OpCode == OpCodes.Call &&
+            ((MethodReference)i.Operand).FullName == "System.Boolean UnityEngine.PlayerPrefs::HasKey(System.String)").Operand;
+        var path = module.GetType("SaveStorage").Methods.Single(m => m.Name == "GetSavePath" &&
+            m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "SaveMetadata");
+        // The unmodified Russian UI and every valid Chinese row take the stock load path.
+        il.InsertBefore(start, il.Create(OpCodes.Ldloc_0));
+        il.InsertBefore(start, il.Create(OpCodes.Brtrue, start));
+        il.InsertBefore(start, il.Create(OpCodes.Ldarg_0));
+        il.InsertBefore(start, il.Create(OpCodes.Ldloc_S, row));
+        il.InsertBefore(start, il.Create(OpCodes.Ldfld, slotId));
+        il.InsertBefore(start, il.Create(OpCodes.Ldloc_S, row));
+        il.InsertBefore(start, il.Create(OpCodes.Call, path));
+        il.InsertBefore(start, il.Create(OpCodes.Ldloc_S, row));
+        il.InsertBefore(start, il.Create(OpCodes.Ldfld, slotId));
+        il.InsertBefore(start, il.Create(OpCodes.Call, module.ImportReference(formatter.Single(m => m.Name == "LoadIndexKey"))));
+        il.InsertBefore(start, il.Create(OpCodes.Call, hasKey));
+        il.InsertBefore(start, il.Create(OpCodes.Call, module.ImportReference(formatter.Single(m => m.Name == "CanReadListedSave"))));
+        il.InsertBefore(start, il.Create(OpCodes.Brtrue, start));
+        il.InsertBefore(start, il.Create(OpCodes.Ldarg_0));
+        il.InsertBefore(start, il.Create(OpCodes.Ldloc_S, row));
+        il.InsertBefore(start, il.Create(OpCodes.Call, method.DeclaringType.Methods.Single(m => m.Name == "ShowDetails")));
+        il.InsertBefore(start, il.Create(OpCodes.Br, load.Next));
+    }
+
     static void Audit(string source, string output, IDictionary<string,Row> map, ReaderParameters settings)
     {
         var original=AssemblyDefinition.ReadAssembly(source,settings);
@@ -220,6 +281,7 @@ internal class PatchAssembly
             var trade = TradePenalties(old);
             checkedCount += old.Body.Instructions.Count;
             SaveFeedback(old, helperModule);
+            LoadFeedback(old, helperModule);
             var x=old.Body.Instructions;var y=now.Body.Instructions;
             int added=old.Name=="Text" && layoutTypes.Contains(old.DeclaringType.FullName)?4:0;
             bool traitTail=HasTraitFallback(old);
@@ -355,6 +417,7 @@ internal class PatchAssembly
                 instruction.Operand=row.Chinese; calls++; seen.Add(original);
             }
             SaveFeedback(method, helper.MainModule);
+            LoadFeedback(method, helper.MainModule);
             if (HasTraitFallback(method)) LocalizeTraitFallback(method);
             if (method.Name!="Text" || !wrapped.Contains(type.FullName))continue;
             if(method.Parameters.Count<2 || method.Parameters[0].ParameterType.FullName!="System.String")throw new InvalidDataException(type.Name);

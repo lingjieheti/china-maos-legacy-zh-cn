@@ -23,6 +23,42 @@ def run_formatter_test(harness):
 
 
 class SceneLayout(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'the shipped formatter uses Windows .NET Framework')
+    def test_incomplete_save_feedback_follows_the_clicked_slot(self):
+        run_formatter_test(r'''
+using System;
+using System.IO;
+using Nostalgames.ZhCN;
+class Check {
+    static void Require(bool value) { if (!value) throw new Exception("load feedback regression"); }
+    static void Main() {
+        var menu = new object();
+        string exists = Path.GetTempFileName(), absent = exists + ".absent";
+        const string summary = "日期：1976-5-1";
+        const string missingFile = summary + "\n无法读取：缺少存档文件。";
+        const string missingIndex = summary + "\n无法读取：缺少本机存档索引。";
+        try {
+            Require(ChineseLayout.LoadIndexKey(1) == "data1411" && ChineseLayout.LoadIndexKey(4) == "data1414");
+            Require(ChineseLayout.CanReadListedSave(menu, 1, exists, true));
+            Require(!ChineseLayout.CanReadListedSave(menu, 1, absent, true));
+            for (int i = 0; i < 3; i++)
+                Require(ChineseLayout.LoadRowDetails(summary, menu, 1) == missingFile);
+            Require(ChineseLayout.LoadRowDetails(summary, new object(), 1) == summary);
+            Require(ChineseLayout.LoadRowDetails(summary, menu, 2) == summary);
+            Require(ChineseLayout.LoadRowDetails(summary, menu, 1) == summary);
+            Require(!ChineseLayout.CanReadListedSave(menu, 2, exists, false));
+            Require(ChineseLayout.LoadRowDetails(summary, menu, 2) == missingIndex);
+            Require(ChineseLayout.CanReadListedSave(menu, 2, exists, true));
+            Require(ChineseLayout.LoadRowDetails(summary, menu, 2) == summary);
+            Require(!ChineseLayout.CanReadListedSave(menu, 1, absent, false));
+            Require(ChineseLayout.LoadRowDetails(summary, menu, 1) == missingFile);
+            Require(!File.Exists(absent) && new FileInfo(exists).Length == 0);
+        } finally {
+            File.Delete(exists);
+        }
+    }
+}''')
+
     @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
     def test_both_playlists_accept_the_song_titles(self):
         import UnityPy

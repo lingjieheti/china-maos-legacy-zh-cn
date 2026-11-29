@@ -71,6 +71,39 @@ namespace Nostalgames.ZhCN
             if (FromMenu(menu) && savedSlot == slot) ForgetSave();
         }
 
+        static WeakReference failedLoadMenu;
+        static int failedLoadSlot;
+        static string loadIssue;
+
+        public static string LoadIndexKey(int slot)
+        {
+            return "data14" + (slot + 10);
+        }
+
+        public static bool CanReadListedSave(object menu, int slot, string path, bool hasIndex)
+        {
+            if (!System.IO.File.Exists(path)) loadIssue = "无法读取：缺少存档文件。";
+            else if (!hasIndex) loadIssue = "无法读取：缺少本机存档索引。";
+            else {
+                failedLoadMenu = null;
+                loadIssue = null;
+                return true;
+            }
+            failedLoadMenu = new WeakReference(menu);
+            failedLoadSlot = slot;
+            return false;
+        }
+
+        public static string LoadRowDetails(string details, object menu, int slot)
+        {
+            if (failedLoadMenu == null || !Object.ReferenceEquals(failedLoadMenu.Target, menu))
+                return details;
+            if (slot == failedLoadSlot) return details + "\n" + loadIssue;
+            failedLoadMenu = null;
+            loadIssue = null;
+            return details;
+        }
+
         public static string FormatReserve(float value)
         {
             return value.ToString(Math.Abs(value)>0 && Math.Abs(value)<0.01f ? "0.###" : "0.##", System.Globalization.CultureInfo.InvariantCulture);
