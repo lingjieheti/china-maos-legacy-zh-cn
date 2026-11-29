@@ -105,6 +105,42 @@ class Check {
 }'''
         run_formatter_test(harness)
 
+    @unittest.skipUnless(os.name == 'nt', 'the shipped formatter uses Windows .NET Framework')
+    def test_saved_confirmation_follows_slot_and_menu(self):
+        run_formatter_test(r'''
+using System;
+using System.Threading;
+using Nostalgames.ZhCN;
+class Check {
+    static void Equal(string expected, string actual) {
+        if (actual != expected) throw new Exception(expected + " != " + actual);
+    }
+    static void Main() {
+        object menu = new object(), nextMenu = new object();
+        const string row = "日期：1976-5-1", saved = row + "\n已保存。";
+        Equal(saved, ChineseLayout.SavedConfirmation(saved, menu, 1));
+        Equal(saved, ChineseLayout.SaveListBackground("", menu));
+        Equal(saved, ChineseLayout.SaveRowDetails(row, menu, 1));
+        Equal(row, ChineseLayout.SaveRowDetails(row, nextMenu, 1));
+        Equal(row, ChineseLayout.SaveRowDetails(row, menu, 2));
+        Equal(row, ChineseLayout.SaveRowDetails(row, menu, 1));
+        Equal("", ChineseLayout.SaveListBackground("", menu));
+        ChineseLayout.SavedConfirmation(saved, menu, 1);
+        ChineseLayout.ForgetDeletedSave(menu, 2);
+        Equal(saved, ChineseLayout.SaveRowDetails(row, menu, 1));
+        ChineseLayout.ForgetDeletedSave(menu, 1);
+        Equal(row, ChineseLayout.SaveRowDetails(row, menu, 1));
+        Equal("Дата\nСохранено.", ChineseLayout.SavedConfirmation("Дата\nСохранено.", menu, 1));
+        Equal("Дата", ChineseLayout.SaveRowDetails("Дата", menu, 1));
+        Equal("甲 乙\n已保存。", ChineseLayout.SavedConfirmation("甲|乙\n已保存。", menu, 3));
+        Thread.Sleep(5100);
+        Equal(saved, ChineseLayout.SaveRowDetails(row, menu, 3));
+        Equal("", ChineseLayout.SaveListBackground("", menu));
+        Equal(row, ChineseLayout.SaveRowDetails(row, menu, 3));
+    }
+}
+''')
+
     @unittest.skipUnless(os.name == 'nt', 'the shipped formatter is compiled with Windows .NET Framework')
     def test_trade_penalty_magnitude(self):
         run_formatter_test(r'''

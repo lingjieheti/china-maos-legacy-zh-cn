@@ -153,9 +153,57 @@ internal class PatchAssembly
         il.Emit(OpCodes.Ret);
     }
 
+    static void SaveFeedback(MethodDefinition method, ModuleDefinition helper)
+    {
+        if (method.DeclaringType.Name != "SaveListController") return;
+        string name;
+        switch (method.Name) {
+        case "SaveToSlot": name = "SavedConfirmation"; break;
+        case "OnGUI": name = "SaveRowDetails"; break;
+        case "ClearDetails": name = "SaveListBackground"; break;
+        case "DeleteSlot": name = "ForgetDeletedSave"; break;
+        default: return;
+        }
+        var body = method.Body;
+        var il = body.GetILProcessor();
+        var code = body.Instructions;
+        var target = name == "ForgetDeletedSave" ? code.Single(i => i.OpCode == OpCodes.Ret) :
+            code.Single(i => i.OpCode == OpCodes.Callvirt && ((MethodReference)i.Operand).FullName ==
+                "System.Void UnityEngine.TextMesh::set_text(System.String)");
+        var format = helper.GetType("Nostalgames.ZhCN.ChineseLayout").Methods.Single(m => m.Name == name);
+        var slotId = method.Module.GetType("SaveMetadata").Fields.Single(f => f.Name == "id" && f.FieldType.FullName == "System.Int32");
+        il.InsertBefore(target, il.Create(OpCodes.Ldarg_0));
+        if (name != "SaveListBackground") {
+            if (name == "SaveRowDetails") {
+                // The same metadata instance supplies the ID for the original hover description.
+                var getText = code.Single(i => i.OpCode == OpCodes.Call &&
+                    ((MethodReference)i.Operand).FullName == "System.String Savescript::BuildOpisText(System.Int32,SaveMetadata)");
+                var entry = getText.Previous.Operand as VariableDefinition;
+                if (entry == null || entry.VariableType.FullName != "SaveMetadata")
+                    throw new InvalidDataException("Unexpected save row metadata");
+                il.InsertBefore(target, il.Create(OpCodes.Ldloc_S, entry));
+            } else {
+                if (method.Parameters[0].ParameterType.FullName != "SaveMetadata")
+                    throw new InvalidDataException("Unexpected save metadata");
+                il.InsertBefore(target, il.Create(OpCodes.Ldarg_1));
+            }
+            il.InsertBefore(target, il.Create(OpCodes.Ldfld, slotId));
+        }
+        il.InsertBefore(target, il.Create(OpCodes.Call, method.Module.ImportReference(format)));
+        // The hover guard originally skips 117 bytes. Preserve its destination
+        // when the extra instructions no longer fit the short branch.
+        if (name == "SaveRowDetails") {
+            var guard = code.Single(i => i.OpCode == OpCodes.Brfalse_S && i.Next != null &&
+                i.Offset < target.Offset && ((Instruction)i.Operand).Offset > target.Offset &&
+                ((Instruction)i.Operand).Offset - i.Next.Offset == 117);
+            guard.OpCode = OpCodes.Brfalse;
+        }
+    }
+
     static void Audit(string source, string output, IDictionary<string,Row> map, ReaderParameters settings)
     {
         var original=AssemblyDefinition.ReadAssembly(source,settings);
+        var helperModule = AssemblyDefinition.ReadAssembly(Path.Combine(Path.GetDirectoryName(output), "Nostalgames.ChineseLayout.dll")).MainModule;
         var result=AssemblyDefinition.ReadAssembly(output,settings);
         var before=Flatten(original.MainModule.Types).SelectMany(t=>t.Methods).ToArray();
         var after=Flatten(result.MainModule.Types).SelectMany(t=>t.Methods).ToArray();
@@ -170,6 +218,8 @@ internal class PatchAssembly
             var saveDate = SaveDate(old);
             var diplomacy = ChineseDiplomacyLabels(old);
             var trade = TradePenalties(old);
+            checkedCount += old.Body.Instructions.Count;
+            SaveFeedback(old, helperModule);
             var x=old.Body.Instructions;var y=now.Body.Instructions;
             int added=old.Name=="Text" && layoutTypes.Contains(old.DeclaringType.FullName)?4:0;
             bool traitTail=HasTraitFallback(old);
@@ -197,7 +247,7 @@ internal class PatchAssembly
             for(int j=0;j<x.Count;j++)
             {
                 var a=x[j];var b=y[j+added];string expected=Operand(old,a.Operand,0);
-                if(traitTail && j>=x.Count-2){checkedCount++;continue;}
+                if(traitTail && j>=x.Count-2){continue;}
                 if(a.OpCode==OpCodes.Ldstr){
                     Row row;
                     string site=old.MetadataToken.RID.ToString()+":"+a.Offset.ToString();
@@ -208,10 +258,9 @@ internal class PatchAssembly
                 if (saveDate.TryGetValue(a,out changed)) expected=Operand(old,changed,0);
                 if (diplomacy.ContainsKey(a)) expected=diplomacy[a].ToString();
                 if (trade.Contains(a)) expected = "System.String Nostalgames.ZhCN.ChineseLayout::FormatTradePenalty(System.String[])";
-                if(ReserveFloat(old,a) && b.OpCode==OpCodes.Call && ((MethodReference)b.Operand).FullName.Contains("ChineseLayout::FormatReserve")){checkedCount++;continue;}
+                if(ReserveFloat(old,a) && b.OpCode==OpCodes.Call && ((MethodReference)b.Operand).FullName.Contains("ChineseLayout::FormatReserve")){continue;}
                 if(a.OpCode!=b.OpCode || expected!=Operand(now,b.Operand,added))
                     throw new InvalidDataException("Unexpected IL change: "+old.FullName+" / "+j);
-                checkedCount++;
             }
             if(old.Body.ExceptionHandlers.Count!=now.Body.ExceptionHandlers.Count || old.Body.Variables.Count!=now.Body.Variables.Count)
                 throw new InvalidDataException("Control-flow metadata: "+old.FullName);
@@ -305,6 +354,7 @@ internal class PatchAssembly
                 if(row.Sites.Count>0 && !row.Sites.Contains(site))continue;
                 instruction.Operand=row.Chinese; calls++; seen.Add(original);
             }
+            SaveFeedback(method, helper.MainModule);
             if (HasTraitFallback(method)) LocalizeTraitFallback(method);
             if (method.Name!="Text" || !wrapped.Contains(type.FullName))continue;
             if(method.Parameters.Count<2 || method.Parameters[0].ParameterType.FullName!="System.String")throw new InvalidDataException(type.Name);

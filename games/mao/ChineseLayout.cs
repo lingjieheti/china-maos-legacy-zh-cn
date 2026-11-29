@@ -21,6 +21,56 @@ namespace Nostalgames.ZhCN
         };
         static bool IsChinese(char c) { return c >= '\u3400' && c <= '\u9FFF'; }
 
+        // One save menu exists at a time. A new scene must never inherit its confirmation.
+        static WeakReference savedMenu;
+        static int savedSlot;
+        static string savedDetails;
+        static long clearAfter;
+        const string SavedLine = "\n已保存。";
+
+        static bool FromMenu(object menu)
+        {
+            return savedMenu != null && Object.ReferenceEquals(savedMenu.Target, menu);
+        }
+
+        static void ForgetSave()
+        {
+            savedMenu = null;
+            savedDetails = null;
+        }
+
+        public static string SavedConfirmation(string details, object menu, int slot)
+        {
+            ForgetSave();
+            if (!details.EndsWith(SavedLine, StringComparison.Ordinal)) return details;
+            savedMenu = new WeakReference(menu);
+            savedSlot = slot;
+            savedDetails = details.Replace('|', ' ');
+            clearAfter = System.Diagnostics.Stopwatch.GetTimestamp() + 5 * System.Diagnostics.Stopwatch.Frequency;
+            return savedDetails;
+        }
+
+        public static string SaveRowDetails(string details, object menu, int slot)
+        {
+            if (!FromMenu(menu)) return details;
+            if (slot == savedSlot) return details + SavedLine;
+            ForgetSave();
+            return details;
+        }
+
+        public static string SaveListBackground(string empty, object menu)
+        {
+            if (!FromMenu(menu)) return empty;
+            if (System.Diagnostics.Stopwatch.GetTimestamp() < clearAfter) return savedDetails;
+            ForgetSave();
+            return empty;
+        }
+
+        public static void ForgetDeletedSave(object menu, int slot)
+        {
+            if (FromMenu(menu) && savedSlot == slot) ForgetSave();
+        }
+
         public static string FormatReserve(float value)
         {
             return value.ToString(Math.Abs(value)>0 && Math.Abs(value)<0.01f ? "0.###" : "0.##", System.Globalization.CultureInfo.InvariantCulture);
