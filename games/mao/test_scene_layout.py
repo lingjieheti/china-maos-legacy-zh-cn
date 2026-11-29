@@ -39,6 +39,30 @@ class SceneLayout(unittest.TestCase):
             self.assertGreaterEqual(box.m_Offset.x + box.m_Size.x/2, 3.29)
             self.assertLess(box.m_Size.y, .49)
 
+    @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
+    def test_event_text_and_checkbox_share_disjoint_rows(self):
+        import UnityPy
+        scene = UnityPy.load((Path(os.environ["MAO_LAYOUT_STAGE"]) / "level11").read_bytes()).file.objects
+        rows = []
+        for index, path_id in enumerate((327, 328, 310, 329, 302, 325)):
+            box = scene[path_id].read()
+            game_object = scene[box.m_GameObject.m_PathID].read()
+            self.assertEqual(game_object.m_Name, f"Galka ({index})")
+            transform = scene[game_object.m_Component[0].component.m_PathID].read()
+            label = next(obj.read() for obj in scene.values() if obj.type.name == "GameObject" and
+                         obj.read().m_Name == f"text{index + 1}")
+            text_transform = scene[label.m_Component[0].component.m_PathID].read()
+            self.assertEqual(transform.m_Father.m_PathID, text_transform.m_Father.m_PathID)
+            left = transform.m_LocalPosition.x + box.m_Offset.x - box.m_Size.x / 2
+            right = left + box.m_Size.x
+            self.assertLess(left, text_transform.m_LocalPosition.x)
+            self.assertGreater(right, transform.m_LocalPosition.x + .45)
+            y = transform.m_LocalPosition.y + box.m_Offset.y
+            rows.append((y - box.m_Size.y / 2, y + box.m_Size.y / 2))
+            self.assertLess(rows[-1][0], text_transform.m_LocalPosition.y)
+            self.assertGreater(rows[-1][1], text_transform.m_LocalPosition.y)
+        self.assertTrue(all(rows[i][0] > rows[i+1][1] for i in range(5)))
+
     def test_personnel_actions_fit_on_one_line(self):
         rows = json.loads((HERE / 'scenes.zh-CN.json').read_text('utf8'))['level14']
         actions = {offset: value for obj, offset, value in rows if obj == 2245}

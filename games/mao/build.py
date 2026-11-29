@@ -420,6 +420,25 @@ def event_title_typography(src):
     label.save()
     transform.save()
 
+def event_choice_hitboxes(src):
+    # The event page places six option labels 12.30 scene units left of
+    # their checkboxes. Keep each checkbox's existing handler and right edge.
+    for index, path_id in enumerate((327, 328, 310, 329, 302, 325)):
+        obj = src.objects[path_id]
+        if obj.type.name != "BoxCollider2D":
+            raise ValueError("事件选项的点击组件与预期不符")
+        box = obj.read()
+        option = src.objects[box.m_GameObject.m_PathID].read()
+        if (option.m_Name != f"Galka ({index})" or abs(box.m_Size.y - 0.98) > .0001 or
+                not 1.02 < box.m_Size.x < 1.07 or abs(box.m_Offset.y) > .0001):
+            raise ValueError("事件选项的原始尺寸与预期不符")
+        left = -12.42
+        right = box.m_Offset.x + box.m_Size.x / 2
+        box.m_Offset.x = (left + right) / 2
+        box.m_Size.x = right - left
+        box.m_Size.y = 1.22
+        box.save()
+
 def load_details_typography(src):
     # Save and load use the same background art. In the load scene only, the
     # details start 0.09 units higher and intersect the panel's top border.
@@ -513,7 +532,9 @@ def build_assets(data, stage, cache, fontdir):
                 obj.set_raw_data(raw)
         if rel=="level5":music_track_hitboxes(src)
         if rel=="level9":economy_typography(src)
-        if rel=="level11":event_title_typography(src)
+        if rel=="level11":
+            event_title_typography(src)
+            event_choice_hitboxes(src)
         if rel=="level13":load_details_typography(src)
         dst=stage/rel
         dst.write_bytes(src.save())

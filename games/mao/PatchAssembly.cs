@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.IO;
 using System.Text;
@@ -64,6 +64,26 @@ internal class PatchAssembly
             calls.Add(concat);
         }
         return calls;
+    }
+
+    // Some short labels also serve as lookup keys elsewhere. Limit these overrides
+    // to the game's original diplomatic-button display call.
+    static string DiplomaticActionLabel(MethodDefinition method, Instruction instruction)
+    {
+        if (method.DeclaringType.Name != "CountryScript" || method.Name != "ChineseButtons" ||
+            instruction.OpCode != OpCodes.Ldstr || instruction.Next == null || instruction.Next.Next == null)
+            return null;
+        var call = instruction.Next.Next.Operand as MethodReference;
+        if (call == null || call.FullName != "System.Void DiploButtonScript::Show(System.String,System.Int32)")
+            return null;
+        switch ((string)instruction.Operand) {
+            case "Alliance": return "军事同盟";
+            case "Union": return "经济联盟";
+            case "Associate": return "观察员";
+            case "Far-left": return "毛派";
+            case "Naxalite": return "纳萨尔派";
+            default: return null;
+        }
     }
 
     // The Chinese player-country branch alone uses English's old indices here.
@@ -182,6 +202,7 @@ internal class PatchAssembly
                     Row row;
                     string site=old.MetadataToken.RID.ToString()+":"+a.Offset.ToString();
                     if(map.TryGetValue((string)a.Operand,out row) && (row.Sites.Count==0 || row.Sites.Contains(site))) expected=row.Chinese;
+                    expected = DiplomaticActionLabel(old, a) ?? expected;
                 }
                 object changed;
                 if (saveDate.TryGetValue(a,out changed)) expected=Operand(old,changed,0);
@@ -271,6 +292,13 @@ internal class PatchAssembly
                 }
                 if(instruction.OpCode != OpCodes.Ldstr) continue;
                 string original=(string)instruction.Operand;
+                string actionLabel = DiplomaticActionLabel(method, instruction);
+                if (actionLabel != null) {
+                    instruction.Operand = actionLabel;
+                    seen.Add(original);
+                    calls++;
+                    continue;
+                }
                 Row row;
                 if(!map.TryGetValue(original,out row)) continue;
                 string site=method.MetadataToken.RID.ToString()+":"+instruction.Offset.ToString();
