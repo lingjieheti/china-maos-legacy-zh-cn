@@ -73,6 +73,9 @@ class BuiltResources(unittest.TestCase):
     def test_read_french_slots_and_preserve_every_russian_resource(self):
         original = audit_text.texts(Path(os.environ["MAO_TEST_ORIGINAL"]))[0]
         actual = audit_text.texts(Path(os.environ["MAO_TEST_STAGE"]))[0]
+        colombia = actual["new_texts_en"].splitlines()[506]
+        self.assertIn("卡达尔执政时期的匈牙利", colombia)
+        self.assertIn("哥伦比亚", colombia)
         for key, raw in original.items():
             if key.endswith("_ru"):
                 self.assertEqual(actual[key], raw, key)
