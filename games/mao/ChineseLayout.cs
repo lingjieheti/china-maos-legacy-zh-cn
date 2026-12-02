@@ -21,6 +21,29 @@ namespace Nostalgames.ZhCN
         };
         static bool IsChinese(char c) { return c >= '\u3400' && c <= '\u9FFF'; }
 
+        static WeakReference mapView;
+        static int mapWidth, mapHeight;
+        static bool narrowMap;
+
+        // The diplomacy map and its controls are authored together in a 16:9 viewport.
+        // Return a height only when this map camera needs its viewport changed.
+        public static float MapViewportHeight(object owner, int width, int height)
+        {
+            if (width <= 0 || height <= 0) return 0;
+            if (mapView == null || !Object.ReferenceEquals(mapView.Target, owner)) {
+                mapView = new WeakReference(owner);
+                mapWidth = mapHeight = 0;
+                narrowMap = false;
+            }
+            if (width == mapWidth && height == mapHeight) return 0;
+            mapWidth = width;
+            mapHeight = height;
+            float fit = (float)(width * 9.0 / (height * 16.0));
+            if (fit >= 1 && !narrowMap) return 0;
+            narrowMap = fit < 1;
+            return narrowMap ? fit : 1;
+        }
+
         // One save menu exists at a time. A new scene must never inherit its confirmation.
         static WeakReference savedMenu;
         static int savedSlot;

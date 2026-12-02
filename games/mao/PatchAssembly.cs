@@ -261,6 +261,40 @@ internal class PatchAssembly
         il.InsertBefore(start, il.Create(OpCodes.Br, load.Next));
     }
 
+    // TimeScript belongs to the diplomacy map. Its update also runs while paused.
+    static void MapViewport(MethodDefinition method, ModuleDefinition helper)
+    {
+        if (method.DeclaringType.FullName != "TimeScript" || method.Name != "Update") return;
+        var module = method.Module;
+        var core = module.AssemblyReferences.Single(a => a.Name == "UnityEngine.CoreModule");
+        var screen = new TypeReference("UnityEngine", "Screen", module, core);
+        var camera = new TypeReference("UnityEngine", "Camera", module, core);
+        var rect = new TypeReference("UnityEngine", "Rect", module, core, true);
+        var number = module.TypeSystem.Single;
+        var ctor = new MethodReference(".ctor", module.TypeSystem.Void, rect) { HasThis = true };
+        for (int i = 0; i < 4; i++) ctor.Parameters.Add(new ParameterDefinition(number));
+        var setRect = new MethodReference("set_rect", module.TypeSystem.Void, camera) { HasThis = true };
+        setRect.Parameters.Add(new ParameterDefinition(rect));
+        var fit = helper.GetType("Nostalgames.ZhCN.ChineseLayout").Methods.Single(m => m.Name == "MapViewportHeight");
+        var height = new VariableDefinition(number);
+        method.Body.Variables.Add(height);
+        var il = method.Body.GetILProcessor();
+        var first = method.Body.Instructions[0];
+        foreach (var step in new[] {
+            il.Create(OpCodes.Ldarg_0),
+            il.Create(OpCodes.Call, new MethodReference("get_width", module.TypeSystem.Int32, screen)),
+            il.Create(OpCodes.Call, new MethodReference("get_height", module.TypeSystem.Int32, screen)),
+            il.Create(OpCodes.Call, module.ImportReference(fit)),
+            il.Create(OpCodes.Stloc, height), il.Create(OpCodes.Ldloc, height),
+            il.Create(OpCodes.Ldc_R4, 0.0f), il.Create(OpCodes.Ble, first),
+            il.Create(OpCodes.Call, new MethodReference("get_main", camera, camera)),
+            il.Create(OpCodes.Ldc_R4, 0.0f), il.Create(OpCodes.Ldc_R4, 1.0f),
+            il.Create(OpCodes.Ldloc, height), il.Create(OpCodes.Sub), il.Create(OpCodes.Ldc_R4, 0.5f),
+            il.Create(OpCodes.Mul), il.Create(OpCodes.Ldc_R4, 1.0f), il.Create(OpCodes.Ldloc, height),
+            il.Create(OpCodes.Newobj, ctor), il.Create(OpCodes.Callvirt, setRect)
+        }) il.InsertBefore(first, step);
+    }
+
     static void Audit(string source, string output, IDictionary<string,Row> map, ReaderParameters settings)
     {
         var original=AssemblyDefinition.ReadAssembly(source,settings);
@@ -282,6 +316,7 @@ internal class PatchAssembly
             checkedCount += old.Body.Instructions.Count;
             SaveFeedback(old, helperModule);
             LoadFeedback(old, helperModule);
+            MapViewport(old, helperModule);
             var x=old.Body.Instructions;var y=now.Body.Instructions;
             int added=old.Name=="Text" && layoutTypes.Contains(old.DeclaringType.FullName)?4:0;
             bool traitTail=HasTraitFallback(old);
@@ -418,6 +453,7 @@ internal class PatchAssembly
             }
             SaveFeedback(method, helper.MainModule);
             LoadFeedback(method, helper.MainModule);
+            MapViewport(method, helper.MainModule);
             if (HasTraitFallback(method)) LocalizeTraitFallback(method);
             if (method.Name!="Text" || !wrapped.Contains(type.FullName))continue;
             if(method.Parameters.Count<2 || method.Parameters[0].ParameterType.FullName!="System.String")throw new InvalidDataException(type.Name);

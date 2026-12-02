@@ -24,6 +24,30 @@ def run_formatter_test(harness):
 
 class SceneLayout(unittest.TestCase):
     @unittest.skipUnless(os.name == 'nt', 'the shipped formatter uses Windows .NET Framework')
+    def test_diplomacy_map_viewport_follows_resize_and_scene_reentry(self):
+        run_formatter_test(r'''
+using System;
+using Nostalgames.ZhCN;
+class Check {
+    static void Require(float actual, float want) {
+        if (Math.Abs(actual - want) > 0.00001f) throw new Exception("diplomacy viewport");
+    }
+    static void Main() {
+        var firstMap = new object();
+        var secondMap = new object();
+        Require(ChineseLayout.MapViewportHeight(firstMap, 1280, 720), 0);
+        Require(ChineseLayout.MapViewportHeight(firstMap, 1024, 768), 0.75f);
+        Require(ChineseLayout.MapViewportHeight(firstMap, 1024, 768), 0);
+        Require(ChineseLayout.MapViewportHeight(firstMap, 1280, 800), 0.9f);
+        Require(ChineseLayout.MapViewportHeight(secondMap, 1280, 800), 0.9f);
+        Require(ChineseLayout.MapViewportHeight(secondMap, 0, 0), 0);
+        Require(ChineseLayout.MapViewportHeight(secondMap, 1280, 720), 1);
+        Require(ChineseLayout.MapViewportHeight(secondMap, 2560, 1080), 0);
+    }
+}
+''')
+
+    @unittest.skipUnless(os.name == 'nt', 'the shipped formatter uses Windows .NET Framework')
     def test_incomplete_save_feedback_follows_the_clicked_slot(self):
         run_formatter_test(r'''
 using System;
