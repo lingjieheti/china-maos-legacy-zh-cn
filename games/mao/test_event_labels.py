@@ -6,6 +6,16 @@ import build
 
 
 class EventLabels(unittest.TestCase):
+    def test_spanish_followup_names_the_party_suarez_left_and_the_coalition_opponent(self):
+        rows = json.loads(Path(__file__).with_name("resources.zh-CN.json").read_bytes())["Events_text_en"]
+        self.assertIn("苏亚雷斯</color>退出了自己创立的<color=#0027FF>民主中心联盟", rows["1436"])
+        self.assertIn("另组<color=#0027FF>民主社会中心", rows["1436"])
+        self.assertIn("西班牙共产党</color>得票4%", rows["1437"])
+        self.assertIn("民主社会中心得票不到3%", rows["1437"])
+        self.assertIn("卡尔沃·索特洛</color>和<color=#0027FF>民主中心联盟", rows["1434"])
+        self.assertIn("联合执政的<color=#8B0000>西班牙共产党</color>却不同意", rows["1451"])
+        self.assertIn("54%的西班牙投票者赞成加入欧洲经济共同体", rows["1452"])
+
     def test_spanish_poll_names_the_communist_party_and_preserves_party_colors(self):
         data = json.loads(Path(__file__).with_name("resources.zh-CN.json").read_bytes())
         event = data["Events_text_en"]["1398"].format("\n")
