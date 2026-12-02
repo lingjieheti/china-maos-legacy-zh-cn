@@ -23,6 +23,21 @@ def run_formatter_test(harness):
 
 
 class SceneLayout(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("MAO_LAYOUT_STAGE"), "requires patched game scenes")
+    def test_event_and_results_headlines_clear_the_same_top_bar(self):
+        import UnityPy
+        stage = Path(os.environ["MAO_LAYOUT_STAGE"])
+        positions = []
+        for scene, heading_id in (("level11", 359), ("level16", 107)):
+            objects = UnityPy.load((stage / scene).read_bytes()).file.objects
+            title = objects[heading_id].read()
+            owner = objects[title.m_GameObject.m_PathID].read()
+            transform = objects[owner.m_Component[0].component.m_PathID].read()
+            self.assertEqual(owner.m_Name, "NAME")
+            positions.append((title.m_CharacterSize, transform.m_LocalPosition.y))
+        for (left, right) in zip(*positions):
+            self.assertAlmostEqual(left, right, places=5)
+
     @unittest.skipUnless(os.name == 'nt', 'the shipped formatter uses Windows .NET Framework')
     def test_diplomacy_map_viewport_follows_resize_and_scene_reentry(self):
         run_formatter_test(r'''

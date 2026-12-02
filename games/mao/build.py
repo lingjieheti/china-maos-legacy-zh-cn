@@ -548,6 +548,19 @@ def build_assets(data, stage, cache, fontdir):
         if rel=="level11":
             event_title_typography(src)
             event_choice_hitboxes(src)
+        if rel == "level16":
+            # Results and Event share a paper and top bar. Give their headlines the same clearance.
+            heading = src.objects[107].read()
+            owner = src.objects[heading.m_GameObject.m_PathID].read()
+            if owner.m_Name != "NAME" or abs(heading.m_CharacterSize - .100) > .0001:
+                raise ValueError("事件结果标题与预期不符")
+            transform = src.objects[owner.m_Component[0].component.m_PathID].read()
+            if abs(transform.m_LocalPosition.y - 4.596) > .001:
+                raise ValueError("事件结果标题的位置与预期不符")
+            heading.m_CharacterSize = .074
+            heading.save()
+            transform.m_LocalPosition.y = 4.484
+            transform.save()
         if rel in ("level12", "level13"):save_details_typography(src, rel=="level13")
         dst=stage/rel
         dst.write_bytes(src.save())

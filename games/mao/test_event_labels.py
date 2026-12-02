@@ -6,6 +6,19 @@ import build
 
 
 class EventLabels(unittest.TestCase):
+    def test_spanish_poll_names_the_communist_party_and_preserves_party_colors(self):
+        data = json.loads(Path(__file__).with_name("resources.zh-CN.json").read_bytes())
+        event = data["Events_text_en"]["1398"].format("\n")
+        self.assertIn("民调显示，<color=#8B0000>西班牙共产党</color>的得票率不会超过10%", event)
+        self.assertIn("<color=#006400>西班牙社会主义工人党</color>，由<color=#006400>冈萨雷斯</color>领导", event)
+        self.assertIn("总书记<color=#8B0000>卡里略</color>", event)
+        self.assertEqual(event.count("\n"), 1)
+        first, second = (data["Events_text_en"][str(k)] for k in (1400, 1401))
+        self.assertIn("<color=#006400>西班牙社会主义工人党</color>以35%", first)
+        self.assertIn("<color=#8B0000>西班牙共产党</color>得票16%", first)
+        self.assertIn("<color=#8B0000>西班牙共产党</color>得票10%，各右翼保守党合计也获得10%", second)
+        self.assertEqual((first.count("{0}"), second.count("{0}")), (5, 2))
+
     def test_costs_keep_fields_signs_and_values(self):
         label = "在 1976-1980 年提供援助（{0}: - 10.0, {2}: + 5.0）"
         self.assertEqual(build.polish_resource("Events_text_en", 0, label),
