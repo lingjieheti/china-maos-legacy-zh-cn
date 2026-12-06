@@ -132,6 +132,20 @@ namespace Nostalgames.ZhCN
             return value.ToString(Math.Abs(value)>0 && Math.Abs(value)<0.01f ? "0.###" : "0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        // TimeScript.Repaint charges on the 14th and 28th. Its low-debt
+        // and regular-debt branches have different year surcharges.
+        public static string DebtBudgetCost(int[] data, int sovietLeader)
+        {
+            int debt = data[69], year = data[21], month = data[20];
+            if (data[19] >= 28 && ++month > 12) { month = 1; year++; }
+            int cost = 0;
+            if (debt > 0 && (sovietLeader != 3 || month % 2 == 0)) {
+                cost = debt < 40 ? 1 + (year >= 1983 ? 2 : year >= 1980 ? 1 : 0)
+                                 : debt / 40 + (year >= 1983 ? 1 : 0);
+            }
+            return "下次国债扣款\n预算 " + (cost / 10) + "." + (cost % 10);
+        }
+
         public static string FormatTradePenalty(string[] parts)
         {
             // The native English branch supplies a minus in its caption, the

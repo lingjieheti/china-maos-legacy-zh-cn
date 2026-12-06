@@ -216,6 +216,32 @@ class Check {
 }
 ''')
 
+    @unittest.skipUnless(os.name == 'nt', 'compile the shipped Windows formatter')
+    def test_debt_projection_at_settlement_boundaries(self):
+        run_formatter_test(r'''
+using System;
+using Nostalgames.ZhCN;
+class Check {
+    static void Verify(int day, int month, int year, int debt, int leader, string expected) {
+        int[] state = new int[70];
+        state[19] = day; state[20] = month; state[21] = year; state[69] = debt;
+        if (ChineseLayout.DebtBudgetCost(state, leader) != "下次国债扣款\n预算 " + expected)
+            throw new Exception(day + "/" + month + "/" + year + " debt " + debt + " leader " + leader);
+    }
+    static void Main() {
+        Verify(4, 2, 1976, 0, 1, "0.0");
+        Verify(13, 1, 1980, 39, 1, "0.2");
+        Verify(13, 1, 1980, 40, 1, "0.1");
+        Verify(27, 2, 1983, 39, 1, "0.3");
+        Verify(27, 2, 1983, 40, 1, "0.2");
+        Verify(27, 1, 1983, 80, 3, "0.0");
+        Verify(28, 1, 1983, 80, 3, "0.3");
+        Verify(31, 12, 1982, 39, 1, "0.3");
+        Verify(30, 12, 1979, 1, 3, "0.0");
+    }
+}
+''')
+
     @unittest.skipUnless(os.name == 'nt', 'the shipped formatter is compiled with Windows .NET Framework')
     def test_trade_penalty_magnitude(self):
         run_formatter_test(r'''

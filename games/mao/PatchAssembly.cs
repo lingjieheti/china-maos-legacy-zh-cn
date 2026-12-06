@@ -34,6 +34,33 @@ internal class PatchAssembly
         return value.ToString();
     }
 
+    static void DebtBudgetLabel(MethodDefinition method, ModuleDefinition helper)
+    {
+        if (method.DeclaringType.Name != "Show_diplomacy_data_script" || method.Name != "Repaint_dolg") return;
+        // The first setter belongs to the English-slot debt-cost branch.
+        var setters = method.Body.Instructions.Where(i => i.Operand is MethodReference &&
+            ((MethodReference)i.Operand).FullName == "System.Void UnityEngine.TextMesh::set_text(System.String)").ToArray();
+        if (setters.Length != 4 || !method.Body.Instructions.TakeWhile(i => i != setters[0]).Any(i =>
+            i.OpCode == OpCodes.Ldstr && ((string)i.Operand == "Debt loss:\nBudget -" || (string)i.Operand == "债务损失\n预算 -")))
+            throw new InvalidDataException("Unexpected original debt display");
+        var module = method.Module;
+        var global = module.GetType("GlobalScript");
+        var state = module.GetType("GameState");
+        var inst = global.Fields.Single(f => f.Name == "inst");
+        var gameState = global.Fields.Single(f => f.Name == "gameState");
+        var data = state.Fields.Single(f => f.Name == "data");
+        var empires = state.Fields.Single(f => f.Name == "empires");
+        var leader = module.GetType("Empire").Fields.Single(f => f.Name == "now_leader");
+        var format = module.ImportReference(helper.GetType("Nostalgames.ZhCN.ChineseLayout").Methods.Single(m => m.Name == "DebtBudgetCost"));
+        var il = method.Body.GetILProcessor();
+        foreach (var op in new[] {
+            il.Create(OpCodes.Pop), il.Create(OpCodes.Ldsfld, inst), il.Create(OpCodes.Ldfld, gameState),
+            il.Create(OpCodes.Ldfld, data), il.Create(OpCodes.Ldsfld, inst), il.Create(OpCodes.Ldfld, gameState),
+            il.Create(OpCodes.Ldfld, empires), il.Create(OpCodes.Ldc_I4_0), il.Create(OpCodes.Ldelem_Ref),
+            il.Create(OpCodes.Ldfld, leader), il.Create(OpCodes.Call, format)
+        }) il.InsertBefore(setters[0], op);
+    }
+
     static bool ReserveFloat(MethodDefinition m,Instruction i)
     {
         return m.DeclaringType.FullName=="Show_diplomacy_data_script" && m.Name=="ReserveRepaint" &&
@@ -314,6 +341,7 @@ internal class PatchAssembly
             var diplomacy = ChineseDiplomacyLabels(old);
             var trade = TradePenalties(old);
             checkedCount += old.Body.Instructions.Count;
+            DebtBudgetLabel(old, helperModule);
             SaveFeedback(old, helperModule);
             LoadFeedback(old, helperModule);
             MapViewport(old, helperModule);
@@ -451,6 +479,7 @@ internal class PatchAssembly
                 if(row.Sites.Count>0 && !row.Sites.Contains(site))continue;
                 instruction.Operand=row.Chinese; calls++; seen.Add(original);
             }
+            DebtBudgetLabel(method, helper.MainModule);
             SaveFeedback(method, helper.MainModule);
             LoadFeedback(method, helper.MainModule);
             MapViewport(method, helper.MainModule);
