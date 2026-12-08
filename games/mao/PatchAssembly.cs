@@ -61,6 +61,20 @@ internal class PatchAssembly
         }) il.InsertBefore(setters[0], op);
     }
 
+    static void FitHoverPopup(MethodDefinition method, ModuleDefinition helper)
+    {
+        if (method.DeclaringType.Name != "SizeScript_PopUp" || method.Name != "SizeSc") return;
+        var destroy = method.Body.Instructions.Single(i => i.Operand is MethodReference &&
+            ((MethodReference)i.Operand).FullName == "System.Void UnityEngine.Object::Destroy(UnityEngine.Object)");
+        var load = destroy.Previous;
+        if (load.OpCode != OpCodes.Ldarg_0 || destroy.Next.OpCode != OpCodes.Ret)
+            throw new InvalidDataException("Unexpected hover popup setup");
+        var fit = helper.GetType("Nostalgames.ZhCN.HoverLayout").Methods.Single(m => m.Name == "FitPopup");
+        var il = method.Body.GetILProcessor();
+        il.InsertBefore(load, il.Create(OpCodes.Ldarg_0));
+        il.InsertBefore(load, il.Create(OpCodes.Call, method.Module.ImportReference(fit)));
+    }
+
     static bool ReserveFloat(MethodDefinition m,Instruction i)
     {
         return m.DeclaringType.FullName=="Show_diplomacy_data_script" && m.Name=="ReserveRepaint" &&
@@ -342,6 +356,7 @@ internal class PatchAssembly
             var trade = TradePenalties(old);
             checkedCount += old.Body.Instructions.Count;
             DebtBudgetLabel(old, helperModule);
+            FitHoverPopup(old, helperModule);
             SaveFeedback(old, helperModule);
             LoadFeedback(old, helperModule);
             MapViewport(old, helperModule);
@@ -480,6 +495,7 @@ internal class PatchAssembly
                 instruction.Operand=row.Chinese; calls++; seen.Add(original);
             }
             DebtBudgetLabel(method, helper.MainModule);
+            FitHoverPopup(method, helper.MainModule);
             SaveFeedback(method, helper.MainModule);
             LoadFeedback(method, helper.MainModule);
             MapViewport(method, helper.MainModule);

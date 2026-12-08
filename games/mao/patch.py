@@ -30,7 +30,7 @@ def ensure_dependencies(cache, offline=False):
     return py
 
 def revision(fonts):
-    files=["build.py","PatchAssembly.cs","ChineseLayout.cs","manifest.json","assembly-plan.json","scenes.zh-CN.json","resources.zh-CN.json","tutorial_art.py"]
+    files=["build.py","PatchAssembly.cs","ChineseLayout.cs","HoverLayout.cs","manifest.json","assembly-plan.json","scenes.zh-CN.json","resources.zh-CN.json","tutorial_art.py"]
     def source_hash(name):
         text=(HERE/name).read_text("utf-8-sig")
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -110,7 +110,7 @@ def main():
                     atomic_copy(game/rel,saved,expected)
         with tempfile.TemporaryDirectory(prefix="stage-",dir=cache) as tmp:
             stage=Path(tmp)
-            hashes=build(source,stage,cache,fonts,offline=args.offline)
+            hashes=build(source,stage,cache,fonts,offline=args.offline,engine_data=game)
             (stage/"sha256.json").write_text(json.dumps(hashes,indent=2),"utf-8")
             manage("install",game,backup,stage)
         marker.write_text(recipe,"ascii")

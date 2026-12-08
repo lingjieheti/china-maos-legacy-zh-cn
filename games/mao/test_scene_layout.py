@@ -99,6 +99,22 @@ class Check {
 }''')
 
     @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
+    def test_fixed_hover_descriptions_leave_room_for_headings(self):
+        import UnityPy
+        stage = Path(os.environ["MAO_LAYOUT_STAGE"])
+        for filename, bodies in {"level6": (1208, 1260), "level8": (654,), "level21": (386,)}.items():
+            with self.subTest(scene=filename):
+                objects = UnityPy.load((stage / filename).read_bytes()).file.objects
+                for path_id in bodies:
+                    body = objects[path_id].read()
+                    self.assertEqual(body.m_Alignment, 0)
+                    self.assertAlmostEqual(body.m_LineSpacing, 1.08)
+                if filename == "level8":
+                    self.assertAlmostEqual(objects[431].read().m_LocalPosition.x, -7.65, places=4)
+                    for path_id in (631, 636):
+                        self.assertEqual(objects[path_id].read().m_Alignment, 1)
+
+    @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
     def test_both_playlists_accept_the_song_titles(self):
         import UnityPy
         scene = UnityPy.load((Path(os.environ["MAO_LAYOUT_STAGE"]) / "level5").read_bytes()).file.objects

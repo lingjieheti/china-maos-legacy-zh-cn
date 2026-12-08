@@ -147,7 +147,7 @@ def polish_resource(table, index, text):
     return text
 
 
-def build_assembly(data, stage, cache, package, temp):
+def build_assembly(data, stage, cache, package, temp, engine_data=None):
     plan = json.loads((HERE/"assembly-plan.json").read_text("utf-8"))
     translations = json.loads((cache/"dll_strings/translated.json").read_text("utf-8"))
     source = data/"Managed/Assembly-CSharp.dll"
@@ -189,7 +189,11 @@ def build_assembly(data, stage, cache, package, temp):
     helper = stage/HELPER
     helper.parent.mkdir(parents=True, exist_ok=True)
     program = temp/"PatchAssembly.exe"
-    subprocess.run([str(csc),"/nologo","/optimize+","/target:library","/out:"+str(helper),str(HERE/"ChineseLayout.cs")],check=True)
+    engine = (engine_data or data) / "Managed"
+    refs = ["/r:"+str(engine/(name+".dll")) for name in
+            ("UnityEngine.CoreModule", "UnityEngine.TextRenderingModule")]
+    subprocess.run([str(csc),"/nologo","/optimize+","/target:library","/out:"+str(helper),
+                    *refs,str(HERE/"ChineseLayout.cs"),str(HERE/"HoverLayout.cs")],check=True)
     subprocess.run([str(csc),"/nologo","/optimize+","/r:"+str(cecil),"/out:"+str(program),str(HERE/"PatchAssembly.cs")],check=True)
     subprocess.run([str(program),str(source),str(stage/"Managed/Assembly-CSharp.dll"),str(table),str(helper)],check=True)
     launcher="Managed/NewResolutionDialog.dll"
@@ -490,6 +494,31 @@ def music_track_hitboxes(src):
         src.objects[next_id] = box
         next_id += 1
 
+def hover_descriptions(src, scene):
+    # These fixed panels have separate meshes for headings, effects and checkmarks.
+    descriptions = {"level6": (1208, 1260), "level8": (654,), "level21": (386,)}
+    for pid in descriptions[scene]:
+        label = src.objects[pid].read()
+        if label.m_Alignment != 1 or abs(label.m_LineSpacing - 1.) > .001:
+            raise ValueError("悬停说明样式与 Steam 原件不符")
+        label.m_Alignment = 0
+        label.m_LineSpacing = 1.08
+        label.save()
+    if scene == "level8":
+        body = src.objects[431].read()
+        if abs(body.m_LocalPosition.x + 7.85) > .001:
+            raise ValueError("科研说明的位置与 Steam 原件不符")
+        body.m_LocalPosition.x = -7.65
+        body.save()
+    if scene == "level6":
+        for pid in (1209, 1205, 1242, 1236, 1272, 1235):
+            label = src.objects[pid].read()
+            if label.m_Anchor != 3 or label.m_Alignment != 1:
+                raise ValueError("外交条件样式与 Steam 原件不符")
+            label.m_Alignment = 0
+            label.save()
+
+
 def build_assets(data, stage, cache, fontdir):
     import UnityPy
     patch = cache/"1.8.5_output"
@@ -544,6 +573,7 @@ def build_assets(data, stage, cache, fontdir):
                     raw=raw[:at]+unity_string(value)+raw[at+width:]
                 obj.set_raw_data(raw)
         if rel=="level5":music_track_hitboxes(src)
+        if rel in ("level6", "level8", "level21"):hover_descriptions(src, rel)
         if rel=="level9":economy_typography(src)
         if rel=="level11":
             event_title_typography(src)
@@ -572,7 +602,7 @@ def build_assets(data, stage, cache, fontdir):
                 raise ValueError(f"写入不一致 {rel}/{pid}")
         print("OK "+rel,flush=True)
 
-def build(data, stage, cache, fonts, offline=False):
+def build(data, stage, cache, fonts, offline=False, engine_data=None):
     for rel,h in MANIFEST["originals"].items():
         if not (data/rel).is_file() or digest(data/rel)!=h:
             raise ValueError("需要指定版本的 Steam 原件，校验失败 "+rel)
@@ -581,7 +611,7 @@ def build(data, stage, cache, fonts, offline=False):
     stage.mkdir(parents=True,exist_ok=True)
     package=dependencies(cache, offline)
     with tempfile.TemporaryDirectory(dir=stage) as tmp:
-        build_assembly(data,stage,cache,package,Path(tmp))
+        build_assembly(data,stage,cache,package,Path(tmp),engine_data)
     build_assets(data,stage,cache,fonts)
     return {n:digest(stage/n) for n in [*MANIFEST["originals"],HELPER]}
 
@@ -591,6 +621,9 @@ if __name__=="__main__":
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--cache",type=Path,default=Path.home()/".cache"/"nostalgames-zh-cn"/"mao")
     parser.add_argument("--fonts",type=Path,default=HERE.parents[1]/"fonts")
+    parser.add_argument("--engine-data",type=Path,help="从原件备份构建时，指定 Steam 游戏的 China_Data 以读取 Unity 引擎引用。")
     args=parser.parse_args()
-    hashes=build(args.game_data.resolve(),args.output.resolve(),args.cache.resolve(),args.fonts.resolve())
+    engine = args.engine_data.resolve() if args.engine_data else None
+    hashes=build(args.game_data.resolve(),args.output.resolve(),args.cache.resolve(),args.fonts.resolve(),
+                 engine_data=engine)
     (args.output/"sha256.json").write_text(json.dumps(hashes,indent=2),"utf-8")
