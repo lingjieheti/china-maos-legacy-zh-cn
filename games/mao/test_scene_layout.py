@@ -109,10 +109,29 @@ class Check {
                     body = objects[path_id].read()
                     self.assertEqual(body.m_Alignment, 0)
                     self.assertAlmostEqual(body.m_LineSpacing, 1.08)
+                    self.assertEqual(body.m_FontSize, 45 if filename == "level8" else 30)
                 if filename == "level8":
                     self.assertAlmostEqual(objects[431].read().m_LocalPosition.x, -7.65, places=4)
                     for path_id in (631, 636):
                         self.assertEqual(objects[path_id].read().m_Alignment, 1)
+                    title = objects[631].read()
+                    self.assertEqual((title.m_Font.m_FileID, title.m_Font.m_PathID), (3, 108))
+                    material, = objects[531].read().m_Materials
+                    self.assertEqual((material.m_FileID, material.m_PathID), (3, 2))
+
+    @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
+    def test_personnel_hover_uses_the_chinese_font_and_its_material(self):
+        import UnityPy
+        scene = Path(os.environ["MAO_LAYOUT_STAGE"]) / "level14"
+        objects = UnityPy.load(scene.read_bytes()).file.objects
+        for pid in range(1641, 1659):
+            text = objects[pid].read()
+            self.assertEqual((text.m_Font.m_FileID, text.m_Font.m_PathID), (3, 48))
+            owner = objects[text.m_GameObject.m_PathID].read()
+            renderer, = (objects[c.component.m_PathID].read() for c in owner.m_Component
+                         if objects[c.component.m_PathID].type.name == "MeshRenderer")
+            material, = renderer.m_Materials
+            self.assertEqual((material.m_FileID, material.m_PathID), (3, 3))
 
     @unittest.skipUnless(os.environ.get("MAO_LAYOUT_STAGE"), "requires patched game scenes")
     def test_both_playlists_accept_the_song_titles(self):

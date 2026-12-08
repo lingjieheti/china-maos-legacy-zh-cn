@@ -16,11 +16,25 @@ namespace Nostalgames.ZhCN
 
             label.text = label.text.Replace("\nStatus: ", "\n状态：")
                 .Replace(">COMECON</color>", ">经互会</color>")
-                .Replace(">ASEAN</color>", ">东盟</color>");
+                .Replace(">ASEAN</color>", ">东盟</color>")
+                .Replace("<color=green>", "<color=#83D69A>")
+                .Replace("<color=red>", "<color=#FF8B83>")
+                .Replace("<color=#852D33>", "<color=#FF8B83>");
+            var ink = label.color;
+            if (ink.r >= .95f && ink.g >= .95f && ink.b >= .95f)
+                label.color = new Color(.949f, .918f, .859f, ink.a);
+            if (label.font && label.font.dynamic && label.fontSize > 0) {
+                // Render the glyphs more finely while keeping their size in the scene.
+                int currentSize = label.fontSize;
+                int renderSize = currentSize * 3 / 2;
+                label.fontSize = renderSize;
+                label.characterSize *= (float)currentSize / renderSize;
+            }
             bool multiline = label.text.IndexOf('\n') >= 0;
             if (multiline) {
                 label.alignment = TextAlignment.Left;
                 label.lineSpacing *= 1.14f;
+                if (label.fontStyle == FontStyle.Bold) label.fontStyle = FontStyle.Normal;
             }
 
             var glyphs = text.GetComponent<Renderer>();

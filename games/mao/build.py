@@ -494,6 +494,22 @@ def music_track_hitboxes(src):
         src.objects[next_id] = box
         next_id += 1
 
+def finer_hover_glyphs(label):
+    # A denser glyph texture at the same world-space size.
+    render_size = label.m_FontSize * 3 // 2
+    label.m_CharacterSize *= label.m_FontSize / render_size
+    label.m_FontSize = render_size
+
+
+def use_hover_face(label, renderer, original, replacement):
+    # A TextMesh needs its font and the matching glyph-atlas material.
+    material, = renderer.m_Materials
+    if (label.m_Font.m_FileID, label.m_Font.m_PathID, material.m_FileID, material.m_PathID) != original:
+        raise ValueError("悬停字体和材质与 Steam 原件不符")
+    label.m_Font.m_FileID, label.m_Font.m_PathID, material.m_FileID, material.m_PathID = replacement
+    renderer.save()
+
+
 def hover_descriptions(src, scene):
     # These fixed panels have separate meshes for headings, effects and checkmarks.
     descriptions = {"level6": (1208, 1260), "level8": (654,), "level21": (386,)}
@@ -503,20 +519,42 @@ def hover_descriptions(src, scene):
             raise ValueError("悬停说明样式与 Steam 原件不符")
         label.m_Alignment = 0
         label.m_LineSpacing = 1.08
+        finer_hover_glyphs(label)
         label.save()
     if scene == "level8":
+        title = src.objects[631].read()
+        renderer = src.objects[531].read()
+        use_hover_face(title, renderer, (4, 48, 4, 3), (3, 108, 3, 2))
+        finer_hover_glyphs(title)
+        title.save()
+        status = src.objects[636].read()
+        finer_hover_glyphs(status)
+        status.save()
         body = src.objects[431].read()
         if abs(body.m_LocalPosition.x + 7.85) > .001:
             raise ValueError("科研说明的位置与 Steam 原件不符")
         body.m_LocalPosition.x = -7.65
         body.save()
-    if scene == "level6":
-        for pid in (1209, 1205, 1242, 1236, 1272, 1235):
+    conditions = {"level6": (1209, 1205, 1242, 1236, 1272, 1235), "level21": (395, 415, 414, 408)}
+    if scene in conditions:
+        for pid in conditions[scene]:
             label = src.objects[pid].read()
-            if label.m_Anchor != 3 or label.m_Alignment != 1:
-                raise ValueError("外交条件样式与 Steam 原件不符")
-            label.m_Alignment = 0
+            if scene == "level6":
+                if label.m_Anchor != 3 or label.m_Alignment != 1:
+                    raise ValueError("外交条件样式与 Steam 原件不符")
+                label.m_Alignment = 0
+            finer_hover_glyphs(label)
             label.save()
+
+
+def personnel_hover_fonts(src):
+    for pid in range(1641, 1659):
+        label = src.objects[pid].read()
+        owner = src.objects[label.m_GameObject.m_PathID].read()
+        renderer, = (src.objects[c.component.m_PathID].read() for c in owner.m_Component
+                     if src.objects[c.component.m_PathID].type.name == "MeshRenderer")
+        use_hover_face(label, renderer, (5, 10102, 5, 10100), (3, 48, 3, 3))
+        label.save()
 
 
 def build_assets(data, stage, cache, fontdir):
@@ -574,6 +612,7 @@ def build_assets(data, stage, cache, fontdir):
                 obj.set_raw_data(raw)
         if rel=="level5":music_track_hitboxes(src)
         if rel in ("level6", "level8", "level21"):hover_descriptions(src, rel)
+        if rel=="level14":personnel_hover_fonts(src)
         if rel=="level9":economy_typography(src)
         if rel=="level11":
             event_title_typography(src)
