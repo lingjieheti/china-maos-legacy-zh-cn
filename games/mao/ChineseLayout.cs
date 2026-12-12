@@ -6,7 +6,7 @@ namespace Nostalgames.ZhCN
 {
     public static class ChineseLayout
     {
-        static readonly Regex Tokens = new Regex(@"</?[A-Za-z#][^<>\r\n]*>|\r\n|[\r\n|]|[+\-−±]?\{[0-9]+[^{}]*\}[%％]?|[+\-−±]?[0-9]+(?:[.,:/-][0-9]+)*[%％]?|[A-Za-z][A-Za-z0-9]*(?:[./-][A-Za-z0-9]+)*|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]");
+        static readonly Regex Tokens = new Regex(@"</?[A-Za-z#][^<>\r\n]*>|\r\n|[\r\n|]|(?:[<>]=?|[≤≥≠=])?[+\-−±]?(?:\{[0-9]+[^{}]*\}|[0-9]+(?:[.,:/-][0-9]+)*)[%％]?|[A-Za-z][A-Za-z0-9]*(?:[./-][A-Za-z0-9]+)*|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]");
         const string Closing = "，。、：；？！）》】」』”’…％,.!?;:%)]";
         const string Opening = "（《【「『“‘([";
         // Width in thousandths of a Latin column (one full-width Han glyph is
@@ -227,7 +227,8 @@ namespace Nostalgames.ZhCN
 
         static bool NeedsWrapping(string input, float columns)
         {
-            if (String.IsNullOrEmpty(input) || columns < 4) return false;
+            // A second call may receive the no-wrap sentinel from PrepareInt/Float.
+            if (String.IsNullOrEmpty(input) || !(columns >= 4 && columns < Int32.MaxValue / 960)) return false;
             foreach (char c in input) if (IsChinese(c)) return true;
             return false;
         }

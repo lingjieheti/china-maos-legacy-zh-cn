@@ -205,6 +205,15 @@ class Check {
             Require(line.Length > 0 && "。，：）”".IndexOf(line[0]) < 0);
             Require("（“".IndexOf(line[line.Length-1]) < 0);
         }
+        foreach (string expression in new[] {">39", "<80", ">=15", "≤−0.5%", "<{0:F1}%"}) {
+            col = 10;
+            result = ChineseLayout.PrepareInt("外交声望" + expression, ref col);
+            Require(result == "外交声望|" + expression);
+            Require(ChineseLayout.PrepareInt(result, ref col) == result);
+            width = 10;
+            Require(ChineseLayout.PrepareFloat("外交声望" + expression, ref width) == result);
+            Require(ChineseLayout.PrepareFloat(result, ref width) == result);
+        }
         col = 18;
         Require(ChineseLayout.PrepareInt("原文 { 与 }\r\n\r\n下一段", ref col).Contains("||"));
         col = 20;
