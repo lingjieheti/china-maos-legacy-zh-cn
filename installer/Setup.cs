@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("中国：毛的遗产 简体中文汉化补丁")]
 [assembly: AssemblyProduct("中国：毛的遗产 简体中文汉化补丁")]
-[assembly: AssemblyVersion("1.2.16.1")]
+[assembly: AssemblyVersion("1.2.17.0")]
 
 // Startup and F5 only need two game markers and a Steam manifest.
 // Installation, verification and restoration always validate the target again in manage.py.
@@ -321,7 +321,7 @@ internal sealed class ActionButton : Button
 internal sealed class Installer : Form
 {
     private const string GameName = "中国：毛的遗产";
-    private const string Patch = "v1.2.16.1";
+    private const string Patch = "v1.2.17";
     private const string Target = "适配 Steam 构建 21377206";
     private static readonly string[] Builds = { "21377206" };
     private static readonly Color Accent = Color.FromArgb(165,62,43);

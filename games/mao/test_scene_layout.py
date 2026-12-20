@@ -23,6 +23,25 @@ def run_formatter_test(harness):
 
 
 class SceneLayout(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'compile the shipped Chinese formatter')
+    def test_cabinet_names_on_cards_rosters_and_age_labels(self):
+        run_formatter_test(r'''using System;
+using Nostalgames.ZhCN;
+class Check {
+    static void Eq(string input, int language, string expected) {
+        if (ChineseLayout.FormatCabinetNames(input, language) != expected) throw new Exception(input);
+    }
+    static void Main() {
+        Eq("毛 泽东", 0, "毛泽东");
+        Eq("毛\r 泽东\r (83)", 0, "毛泽东（83岁）");
+        Eq("江 青 (62)", 0, "江青（62岁）");
+        Eq("华 国锋\r\n毛 泽东\n乔 冠华\n-", 0, "华国锋\r\n毛泽东\n乔冠华\n-");
+        Eq("毛 泽东 (83)", 1, "毛 泽东 (83)");
+        foreach (string name in new[] {null, "", "雅克 希拉克", "Vasili Kostylev", "Mao Zedong",
+                                      "高 星 (22)", "江 青霞", "江  青", "领袖 毛 泽东"}) Eq(name, 0, name);
+    }
+}''')
+
     @unittest.skipUnless(os.getenv("MAO_LAYOUT_STAGE"), "requires patched game scenes")
     def test_event_and_results_headlines_clear_the_same_top_bar(self):
         import UnityPy

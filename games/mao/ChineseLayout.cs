@@ -127,6 +127,23 @@ namespace Nostalgames.ZhCN
             return details;
         }
 
+        // Names from the historical Chinese starting cabinet. Other names, including
+        // generated people and user-entered names, retain the game's spelling.
+        // The game's original name tables are split on LF, leaving CR in each name part.
+        static readonly Regex CabinetName = new Regex(
+            "^(" + "江 青|毛 泽东|华 国锋|王 洪文|张 春桥|姚 文元|汪 东兴|李 先念|叶 剑英|纪 登奎|陈 锡联|吴 德|黄 华|邓 小平|赵 紫阳|胡 耀邦|陈 云|王 震|乔 冠华".Replace(" ", @"\r? ") + @")(?:\r? \(([0-9]{1,3})\))?(?=\r?$)",
+            RegexOptions.Multiline);
+
+        public static string FormatCabinetNames(string label, int language)
+        {
+            if (language != 0 || String.IsNullOrEmpty(label) || label.IndexOf(' ') < 0)
+                return label;
+            return CabinetName.Replace(label, delegate(Match match) {
+                string name = match.Groups[1].Value.Replace("\r", "").Replace(" ", "");
+                return match.Groups[2].Success ? name + "（" + match.Groups[2].Value + "岁）" : name;
+            });
+        }
+
         public static string FormatReserve(float value)
         {
             return value.ToString(Math.Abs(value)>0 && Math.Abs(value)<0.01f ? "0.###" : "0.##", System.Globalization.CultureInfo.InvariantCulture);

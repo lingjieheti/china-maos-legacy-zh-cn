@@ -61,6 +61,37 @@ internal class PatchAssembly
         }) il.InsertBefore(setters[0], op);
     }
 
+    static void CabinetNames(MethodDefinition method, ModuleDefinition helper)
+    {
+        string type = method.DeclaringType.Name;
+        bool card = type == "Politic_Script" && method.Name == "Repaint";
+        bool detail = type == "Politic_Manager" && method.Name == "Politic_Selected";
+        bool roster = type == "BeurocratsScript" && method.Name == "Repaint";
+        if (!card && !detail && !roster) return;
+
+        var code = method.Body.Instructions;
+        var setters = code.Where(i => i.Operand is MethodReference &&
+            ((MethodReference)i.Operand).FullName == "System.Void UnityEngine.TextMesh::set_text(System.String)")
+            .Where(i => {
+                var join = i.Previous.Operand as MethodReference;
+                return join != null && join.DeclaringType.FullName == "System.String" &&
+                    (roster ? join.Name == "Concat" && join.Parameters.Count != 2 : join.Name == "Format");
+            }).ToArray();
+        int expected = card ? 1 : detail ? 2 : 16;
+        if (setters.Length != expected) throw new InvalidDataException("Unexpected cabinet labels in " + method.FullName);
+
+        var layout = helper.GetType("Nostalgames.ZhCN.ChineseLayout");
+        var format = method.Module.ImportReference(layout.Methods.Single(m => m.Name == "FormatCabinetNames"));
+        var getLanguage = method.Module.GetMemberReferences().OfType<MethodReference>().First(m =>
+            m.FullName == "System.Int32 UnityEngine.PlayerPrefs::GetInt(System.String)");
+        var il = method.Body.GetILProcessor();
+        foreach (var setter in setters) {
+            il.InsertBefore(setter, il.Create(OpCodes.Ldstr, "language"));
+            il.InsertBefore(setter, il.Create(OpCodes.Call, getLanguage));
+            il.InsertBefore(setter, il.Create(OpCodes.Call, format));
+        }
+    }
+
     static void FitHoverPopup(MethodDefinition method, ModuleDefinition helper)
     {
         if (method.DeclaringType.Name != "SizeScript_PopUp" || method.Name != "SizeSc") return;
@@ -356,6 +387,7 @@ internal class PatchAssembly
             var trade = TradePenalties(old);
             checkedCount += old.Body.Instructions.Count;
             DebtBudgetLabel(old, helperModule);
+            CabinetNames(old, helperModule);
             FitHoverPopup(old, helperModule);
             SaveFeedback(old, helperModule);
             LoadFeedback(old, helperModule);
@@ -495,6 +527,7 @@ internal class PatchAssembly
                 instruction.Operand=row.Chinese; calls++; seen.Add(original);
             }
             DebtBudgetLabel(method, helper.MainModule);
+            CabinetNames(method, helper.MainModule);
             FitHoverPopup(method, helper.MainModule);
             SaveFeedback(method, helper.MainModule);
             LoadFeedback(method, helper.MainModule);
